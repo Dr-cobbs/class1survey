@@ -1,0 +1,271 @@
+---
+title: "C1survey"
+author: "Michael Kudom-Agyemang"
+date: "2025-08-28"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+
+1. Import class one survey data from our Github site (https://github.com/kijohnson/Advanced-Data-Analysis) (The dataset is called ‘Class 1 Survey Fall 2025 2.csv’), calling the R dataframe that you create C1survey.
+
+```{r cars}
+library(readr)
+library(haven)
+library(dplyr)
+
+c1survey <- read_csv("https://github.com/kijohnson/Advanced-Data-Analysis/raw/refs/heads/main/Class%201%20Survey%20Fall%202025%202.csv")
+```
+
+2. Determine: a. the number of observations (i.e. the number of people who filled out the survey) and b. the number of variables in the dataframe.
+
+```{r}
+View(c1survey)
+
+#58 observations of 27 variables
+```
+
+
+3. a. Rename the column variables to something shorter and that is descriptive of what the variable is about (for example like_dogs for the ‘Do you like dogs?’ question variable) and b. Display that they are renamed. Hints: You can use either the rename_with function or the names function. The list of names for time is:
+“id”, “like_cats”, “like_dogs”, “have_desert”, “slogan”, “fav_day”, “larkORowl”, “fav_food”, “fav_drink”, “fav_season”, “fav_month”, “hobby”, “program”, “specialization”, “stat_software”, “R_exp”, “coding_comfort”, “coding_length”, “top_three”, “public_health_interest”, “fav_num”, “bday”, “bmonth”, “country”, “state”, “city”, “highest_educ_level”
+
+```{r}
+
+colnames(c1survey)
+
+
+```
+
+```{r}
+names(c1survey)[1:27]<- c("id", "like_cats", "like_dogs", "have_desert", "slogan", "fav_day", "larkORowl", "fav_food", "fav_drink", "fav_season", "fav_month", "hobby", "program", "specialization", "stat_software", "R_exp", "coding_comfort", "coding_length", "top_three", "public_health_interest", "fav_num", "bday", "bmonth", "country", "state", "city", "highest_educ_level")
+
+colnames(c1survey)
+```
+
+
+4. Write code to determine and display the number of factor, integer, numerical, and character variables there are in the C1survey dataset. Suggestion: Try to ask ChatGPT for a solution if you are unsure. There is a really short answer to this but we want to see what students come up with!
+
+```{r}
+# Get the class of each column
+var_classes <- sapply(c1survey, class)
+
+# Display the classes
+var_classes
+
+# Count how many are of each type
+table(var_classes)
+```
+
+5. a. Using code, check the bday and bmonth variables for any unusual or missing values (hint: use table function). If you find any, b. describe what you will do with the unusual values in a comment before or immediately following the code that does it, and c. after you have cleaned up any unusual values, find the median bday and month. *Note: please make sure that your bday and month variables are numeric before doing statistics
+
+```{r}
+## --- Step 0: Keep originals for traceability
+bday_orig   <- c1survey$bday
+bmonth_orig <- c1survey$bmonth
+
+## --- Step 1: Inspect current values and missing values
+cat("Raw bday values:\n")
+print(table(bday_orig, useNA = "ifany"))
+cat("\nRaw bmonth values:\n")
+print(table(bmonth_orig, useNA = "ifany"))
+
+```
+
+
+```{r}
+#clean up bday
+# 1. Convert the column to character so we can manipulate text
+bday_char <- as.character(c1survey$bday)
+
+# 2. Extract only the numeric part from each entry
+#    Examples:
+#    "15-Nov" -> "15"
+#    "August 2nd 1997" -> "2"
+#    "7" -> "7"
+bday_num <- suppressWarnings(as.integer(gsub("[^0-9]", "", bday_char)))
+
+# 3. Replace impossible values with NA (valid birthdays are 1–31)
+bday_num[!(bday_num %in% 1:31)] <- NA
+
+# 4. Assign the cleaned values back into the dataset
+c1survey$bday <- bday_num
+
+# 5. Check cleaned values
+table(c1survey$bday, useNA = "ifany")
+```
+Comments
+“I stripped non-numeric characters from bday entries and set out-of-range values to NA to ensure valid days only (1–31).”
+
+Explanation
+as.character() → ensures everything is text, even if it looks numeric or mixed.
+
+gsub("[^0-9]", "", ...) → removes everything except digits.
+
+as.integer() → turns the cleaned text into numbers.
+
+suppressWarnings() → hides warnings like “NAs introduced by coercion” (because entries like "NA" or "August" won’t parse cleanly).
+
+bday_num[!(bday_num %in% 1:31)] <- NA → keeps only valid days (1–31).
+
+Finally, it replaces the old bday with the clean version and shows you a frequency table.
+
+```{r}
+#clean up bmonth
+
+# --- CLEAN UP bmonth VARIABLE ---
+
+# 1. Convert everything to character so we can handle both text and numbers
+bmonth_char <- as.character(c1survey$bmonth)
+
+# 2. Fix known spelling errors before conversion
+bmonth_char[bmonth_char %in% c("Septemeber")] <- "September"
+
+# 3. Create a lookup table: month names -> numbers
+month_lookup <- setNames(1:12, tolower(month.name))   # "january"=1, "february"=2, ...
+
+# 4. Try converting directly to numbers (e.g., "1", "10", "12")
+bmonth_num <- suppressWarnings(as.integer(bmonth_char))
+
+# 5. For entries that are names (e.g., "June", "August"), convert to numbers using lookup
+bmonth_from_name <- month_lookup[tolower(bmonth_char)]
+
+# 6. Combine: if numeric conversion failed, use the name conversion
+bmonth_clean <- ifelse(is.na(bmonth_num), bmonth_from_name, bmonth_num)
+
+# 7. Replace impossible values with NA (valid months are 1–12)
+bmonth_clean[!(bmonth_clean %in% 1:12)] <- NA
+
+# 8. Assign cleaned values back into dataset
+c1survey$bmonth <- as.integer(bmonth_clean)
+
+# 9. Check cleaned values
+table(c1survey$bmonth, useNA = "ifany")
+
+```
+
+Comments
+“I standardized month names (e.g., ‘August’, ‘june’, misspelled ‘Septemeber’) to numeric 1–12 and set invalid entries to NA.”
+
+Explanations
+Step 1–2 → Prepares the column, fixes "Septemeber" typo.
+
+Step 3 → Builds a mapping (january=1, february=2, …).
+
+Step 4 → Tries to coerce direct numbers like "10" → 10.
+
+Step 5 → Converts text months like "June" → 6.
+
+Step 6 → Uses whichever works (ifelse).
+
+Step 7 → Cleans invalid entries (<1 or >12).
+
+Step 8–9 → Saves it back and checks.
+
+
+```{r}
+#confirming my values are integers
+
+str(c1survey$bday)
+str(c1survey$bmonth)
+
+#calculating median of bday and bmonth
+
+median(c1survey$bday, na.rm = TRUE)
+median(c1survey$bmonth, na.rm = TRUE)
+
+
+```
+
+
+6. a. Create a new variable called bseason that gives the season according to Northern Meteorological season in which respondents were born (winter = 12/1 to 2/29, spring = 3/1 to 5/31, summer = 6/1 to 8/31, fall = 9/1 to 11/30). b. Using the table function, print a table of Seasons in the columns and bmonths in the rows that allows you to check that the coding is correct c. Sum the columns using the addmargins function to answer the question of how many classmates were born in each season? Include your answer in the code.
+
+
+C1survey$bmonth and C1survey$bday are already cleaned and numeric (from Task 5).
+
+
+```{r}
+# --- (a) Create new variable bseason ---
+# Winter  = Dec–Feb  (12, 1, 2)
+# Spring  = Mar–May  (3, 4, 5)
+# Summer  = Jun–Aug  (6, 7, 8)
+# Fall    = Sep–Nov  (9, 10, 11)
+
+bseason <- rep(NA_character_, nrow(c1survey))
+m <- c1survey$bmonth
+
+bseason[m %in% c(12, 1, 2)] <- "Winter"
+bseason[m %in% 3:5]         <- "Spring"
+bseason[m %in% 6:8]         <- "Summer"
+bseason[m %in% 9:11]        <- "Fall"
+
+# Save as an ordered factor for cleaner tables
+c1survey$bseason <- factor(bseason, levels = c("Winter","Spring","Summer","Fall"))
+
+print(c1survey$bseason) 
+
+# --- (b) Table: rows = bmonth, columns = bseason ---
+tab_month_season <- table(c1survey$bmonth, c1survey$bseason, useNA = "ifany")
+tab_month_season
+
+```
+
+
+```{r}
+# --- (c) Column sums = how many classmates per season ---
+# Use addmargins() on margin = 2 (columns) to add a bottom "Sum" row with totals per season.
+
+tab_with_totals <- addmargins(tab_month_season, margin = 2)
+tab_with_totals
+
+# Extract just the season totals, last row (the "Sum" row for the four season columns)
+
+season_totals <- tab_with_totals[nrow(tab_with_totals), ]
+cat("\nNumber of classmates born in each season:\n")
+print(season_totals)
+
+# Print a clear answer line for your write-up
+cat("\nNumber of classmates born in each season:\n")
+print(season_totals)
+```
+
+
+7. Pick your favorite variable or variables to analyze, come up with a question you want to answer with that variable or variables, generate the code, and provide an answer to your question. Describe what you did using comments (i.e. #’s).
+
+# My favorite variable is "Are you a lark, an owl, or a hummingbird?"
+# What is the distribution of students who are larks, owls, or hummingbirds?
+
+```{r}
+# Look at the variable names to confirm exact spelling
+names(c1survey)
+
+# Recode the text into clean categories
+c1survey$lark_simple <- ifelse(grepl("Lark", c1survey$larkORowl), "Lark",
+                        ifelse(grepl("Owl", c1survey$larkORowl), "Owl", "Hummingbird"))
+
+# Check frequency table
+table(c1survey$lark_simple)
+
+# Make a bar plot
+barplot(table(c1survey$lark_simple),
+        main = "Class Distribution: Lark, Owl, or Hummingbird",
+        xlab = "Chronotype",
+        ylab = "Number of Students",
+        col = c("skyblue", "orange", "purple"))
+
+```
+
+#Answer
+# Out of 58 students, 20 identified as hummingbirds, 16 as larks, and 22 as owls. This suggests that most students in the class consider themselves night people (owls), with a smaller number identifying as morning people (larks)
+
+
+
+
+
+
+
+
+
